@@ -1,0 +1,41 @@
+name: PrintHouse-26 CI/CD
+
+on:
+  push:
+    branches: ["main", "feature/**"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare environment
+        run: cp .env.example .env
+
+      - name: Build Docker images
+        run: docker compose build
+
+      - name: Start services
+        run: docker compose up -d --wait
+
+      - name: Linting
+        run: docker compose exec -T web ruff check --no-cache app tests
+
+      - name: Run automated tests
+        run: docker compose exec -T web python -m pytest -v -p no:cacheprovider
+
+      - name: Check API health
+        run: curl --fail http://localhost:8026/health
+
+      - name: Show logs
+        if: always()
+        run: docker compose logs
+
+      - name: Stop services
+        if: always()
+        run: docker compose down -v

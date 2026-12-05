@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16.6-alpine
+    container_name: printhouse-db-26
+    env_file: .env
+    volumes:
+      - pgdata26:/var/lib/postgresql/data
+    networks:
+      - printnet
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  web:
+    build: .
+    container_name: printhouse-web-26
+    env_file: .env
+    ports:
+      - "127.0.0.1:8026:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - printnet
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  pgdata26:
+
+networks:
+  printnet:
+    driver: bridge
